@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>TashWash — Post-completion share flow (demo)</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <input
+      type="file"
+      id="camera-capture"
+      accept="video/*"
+      capture="environment"
+      hidden
+      aria-hidden="true"
+    />
+
+    <div class="demo-page">
+      <h1>Post-completion share flow</h1>
+      <p>
+        Demo of Modal 1 → 2 → (Copy+Post or Quick Video) → 3. Caption uses
+        <code>order.nonprofit_tag</code> as <strong>@HopeCommunityFund</strong> here.
+      </p>
+
+      <div class="demo-card">
+        <p style="margin-bottom: 12px; font-size: 0.875rem; color: var(--muted)">
+          Simulate trigger: <code>service_status = "completed"</code> and
+          <code>payment_status = "confirmed"</code>
+        </p>
+        <div class="row">
+          <label for="toggle-service">Service completed</label>
+          <button
+            type="button"
+            id="toggle-service"
+            class="toggle"
+            data-state-key="service"
+            aria-checked="false"
+            aria-label="Toggle service completed"
+          ></button>
+        </div>
+        <div class="row">
+          <label for="toggle-payment">Payment confirmed</label>
+          <button
+            type="button"
+            id="toggle-payment"
+            class="toggle"
+            data-state-key="payment"
+            aria-checked="false"
+            aria-label="Toggle payment confirmed"
+          ></button>
+        </div>
+        <p id="trigger-hint" style="margin-top: 12px; font-size: 0.8rem"></p>
+        <button type="button" class="btn-demo" id="btn-show-flow">Show completion modal</button>
+        <button type="button" class="btn-secondary" id="btn-reset" style="margin-top: 4px">
+          Reset demo
+        </button>
+      </div>
+
+      <div>
+        <p style="font-size: 0.8rem; color: var(--muted); margin: 0 0 6px">Events (optional tracking)</p>
+        <div class="log-panel" id="events-log"></div>
+      </div>
+    </div>
+
+    <div id="modal-host"></div>
+    <script src="app.js"></script>
+  </body>
+</html>
