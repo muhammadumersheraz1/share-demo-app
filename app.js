@@ -30,6 +30,7 @@ function escapeHtml(s) {
 
 function buildCaption() {
   return [
+    "TashWash",
     "Just got my car detailed 💛🚗",
     `Supported ${NONPROFIT_TAG} with @TashWash`,
     "Try it.",
@@ -95,7 +96,6 @@ async function onCopyAndPost() {
     try {
       await navigator.share({
         text: buildCaption(),
-        title: "TashWash",
       });
     } catch (e) {
       if (e && e.name === "AbortError") {
@@ -160,7 +160,8 @@ function onCameraFileChange(e) {
 
 /**
  * Called from a button click only — satisfies user-activation for Web Share.
- * Try file-only share first (normalized MIME); on failure, text share; then clipboard.
+ * Prefer video + caption in one share; fall back to video-only (some Chrome builds mangle
+ * text+files), then text-only, then clipboard.
  */
 async function sharePendingVideo() {
   const raw = state.pendingVideoFile;
@@ -172,21 +173,36 @@ async function sharePendingVideo() {
   const videoFile = normalizeVideoFileForShare(raw);
   const caption = buildCaption();
   let didShareVideoOnly = false;
+  let sharedWithCaption = false;
 
   if (navigator.share) {
     try {
-      await navigator.share({ files: [videoFile] });
+      await navigator.share({
+        files: [videoFile],
+        text: caption,
+        title: "TashWash",
+      });
       didShareVideoOnly = true;
+      sharedWithCaption = true;
     } catch (err) {
       if (err && err.name === "AbortError") {
         /* user dismissed share sheet */
       } else {
         try {
-          await navigator.share({ title: "TashWash", text: caption });
-        } catch (err2) {
-          if (err2 && err2.name !== "AbortError") {
-            const copied = await copyCaption();
-            showToast(copied ? "Copied — add to your post" : "Save your video to share");
+          await navigator.share({ files: [videoFile] });
+          didShareVideoOnly = true;
+        } catch (errB) {
+          if (errB && errB.name === "AbortError") {
+            /* dismissed */
+          } else {
+            try {
+              await navigator.share({ title: "TashWash", text: caption });
+            } catch (err2) {
+              if (err2 && err2.name !== "AbortError") {
+                const copied = await copyCaption();
+                showToast(copied ? "Copied — add to your post" : "Save your video to share");
+              }
+            }
           }
         }
       }
@@ -198,7 +214,7 @@ async function sharePendingVideo() {
     );
   }
 
-  if (didShareVideoOnly) {
+  if (didShareVideoOnly && !sharedWithCaption) {
     const copied = await copyCaption();
     if (copied) showToast("Caption copied — paste after your video");
   }
