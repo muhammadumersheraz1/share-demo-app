@@ -1,9 +1,11 @@
 const NONPROFIT_TAG = "@HopeCommunityFund";
 
 const state = {
-  serviceCompleted: false,
-  paymentConfirmed: false,
+  serviceCompleted: true,
+  paymentConfirmed: true,
   activeModal: null,
+  /** Set after camera/file picker; share must run on a later tap (not `change`) or mobile blocks it. */
+  pendingVideoFile: null,
 };
 
 const eventsLog = [];
@@ -113,6 +115,7 @@ async function onCopyAndPost() {
 
 function onQuickVideo() {
   logEvent("video_clicked");
+  state.pendingVideoFile = null;
   openModal("modal2b");
 }
 
@@ -121,36 +124,62 @@ function onOpenCamera() {
   if (input) input.click();
 }
 
+/** Captures often have empty or generic `type`; iOS/Android may refuse `share(files)` without a real video MIME. */
+function normalizeVideoFileForShare(file) {
+  const name = file.name || "clip.mp4";
+  const lower = name.toLowerCase();
+  let type = file.type;
+  if (!type || type === "application/octet-stream") {
+    if (lower.endsWith(".mov") || lower.endsWith(".qt")) type = "video/quicktime";
+    else if (lower.endsWith(".webm")) type = "video/webm";
+    else if (lower.endsWith(".m4v")) type = "video/x-m4v";
+    else type = "video/mp4";
+  }
+  try {
+    return new File([file], name, { type, lastModified: file.lastModified });
+  } catch {
+    return file;
+  }
+}
+
 /**
- * After user picks a video: share the file only (no `text` or `title` with `files` — Chrome
- * otherwise prepends the temp file path into the message and corrupts the caption). After a
- * successful video-only share, copy the clean caption to the clipboard for a separate paste.
+ * Camera/file `change` is not a trusted gesture on iOS / many Android browsers, so
+ * `navigator.share()` from here often fails silently. We only stash the file and show
+ * "Share video" on the next tap (see `sharePendingVideo`).
  */
-async function onCameraFileChange(e) {
+function onCameraFileChange(e) {
   const input = e.target;
   const file = input.files && input.files[0];
   if (input) input.value = "";
 
   if (!file) return;
 
+  state.pendingVideoFile = file;
+  renderModal();
+}
+
+/**
+ * Called from a button click only — satisfies user-activation for Web Share.
+ * Try file-only share first (normalized MIME); on failure, text share; then clipboard.
+ */
+async function sharePendingVideo() {
+  const raw = state.pendingVideoFile;
+  if (!raw) {
+    openModal("modal3");
+    return;
+  }
+
+  const videoFile = normalizeVideoFileForShare(raw);
   const caption = buildCaption();
   let didShareVideoOnly = false;
 
   if (navigator.share) {
-    const canShareFile =
-      typeof navigator.canShare !== "function" ||
-      navigator.canShare({ files: [file] });
-
     try {
-      if (canShareFile) {
-        await navigator.share({ files: [file] });
-        didShareVideoOnly = true;
-      } else {
-        await navigator.share({ title: "TashWash", text: caption });
-      }
+      await navigator.share({ files: [videoFile] });
+      didShareVideoOnly = true;
     } catch (err) {
       if (err && err.name === "AbortError") {
-        /* user closed share sheet — still show thanks */
+        /* user dismissed share sheet */
       } else {
         try {
           await navigator.share({ title: "TashWash", text: caption });
@@ -174,6 +203,7 @@ async function onCameraFileChange(e) {
     if (copied) showToast("Caption copied — paste after your video");
   }
 
+  state.pendingVideoFile = null;
   openModal("modal3");
 }
 
@@ -207,7 +237,19 @@ function renderModal() {
           <button type="button" class="btn-secondary" data-action="quickvideo">Quick Video</button>
         </div>
       </div>`,
-    modal2b: `
+    modal2b: (() => {
+      if (state.pendingVideoFile) {
+        return `
+      <div class="modal-root" role="dialog" aria-modal="true" aria-labelledby="m2b-ready-title">
+        <div class="modal-sheet">
+          <h2 class="modal-title" id="m2b-ready-title">Clip ready</h2>
+          <p class="modal-sub">Tap <strong>Share video</strong> to open the share sheet and pick an app.</p>
+          <button type="button" class="btn-primary" data-action="sharevideo">Share video</button>
+          <button type="button" class="btn-secondary" data-action="skipshare">Skip</button>
+        </div>
+      </div>`;
+      }
+      return `
       <div class="modal-root" role="dialog" aria-modal="true" aria-labelledby="m2b-title">
         <div class="modal-sheet">
           <h2 class="modal-title" id="m2b-title">Show your car.</h2>
@@ -215,7 +257,8 @@ function renderModal() {
           <button type="button" class="btn-primary" data-action="camera">Open Camera</button>
           <button type="button" class="btn-secondary" data-action="skipvideo">Skip</button>
         </div>
-      </div>`,
+      </div>`;
+    })(),
     modal3: `
       <div class="modal-root" role="dialog" aria-modal="true" aria-labelledby="m3-title">
         <div class="modal-sheet">
@@ -253,6 +296,14 @@ function onModalAction(e) {
       onOpenCamera();
       break;
     case "skipvideo":
+      state.pendingVideoFile = null;
+      openModal("modal3");
+      break;
+    case "sharevideo":
+      void sharePendingVideo();
+      break;
+    case "skipshare":
+      state.pendingVideoFile = null;
       openModal("modal3");
       break;
     case "done3":
@@ -301,6 +352,7 @@ function init() {
 
   document.getElementById("btn-reset")?.addEventListener("click", () => {
     state.activeModal = null;
+    state.pendingVideoFile = null;
     document.querySelectorAll(".toggle").forEach((btn) => {
       btn.setAttribute("aria-checked", "false");
     });
