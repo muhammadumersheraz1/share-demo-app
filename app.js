@@ -32,7 +32,7 @@ function buildCaption() {
   return [
     "TashWash",
     "Just got my car detailed 💛🚗",
-    `Supported ${NONPROFIT_TAG} with @TashWash`,
+    `Supported ${NONPROFIT_TAG} with @tashwashapp`,
     "Try it.",
     "#TashWash",
   ].join("\n");
@@ -86,31 +86,6 @@ async function copyCaption() {
       return false;
     }
   }
-}
-
-async function onCopyAndPost() {
-  logEvent("copy_post_clicked");
-  const copied = await copyCaption();
-
-  if (navigator.share) {
-    try {
-      await navigator.share({
-        text: buildCaption(),
-      });
-    } catch (e) {
-      if (e && e.name === "AbortError") {
-        /* user dismissed */
-      } else if (copied) {
-        showToast("Copied");
-      }
-    }
-  } else if (copied) {
-    showToast("Copied");
-  } else {
-    showToast("Could not copy");
-  }
-
-  openModal("modal3");
 }
 
 function onQuickVideo() {
@@ -233,24 +208,26 @@ function renderModal() {
     return;
   }
 
+  const closeBtn = `<button type="button" class="modal-close" data-action="close" aria-label="Close"><span aria-hidden="true">×</span></button>`;
+
   const sheets = {
     modal1: `
       <div class="modal-root" role="dialog" aria-modal="true" aria-labelledby="m1-title">
         <div class="modal-sheet">
+          ${closeBtn}
           <div class="modal-icon" aria-hidden="true">✨</div>
           <h2 class="modal-title" id="m1-title">Car ready</h2>
           <p class="modal-sub">Supported <strong>${escapeHtml(NONPROFIT_TAG)}</strong></p>
           <button type="button" class="btn-primary" data-action="share">Share</button>
-          <button type="button" class="btn-secondary" data-action="done1">Done</button>
         </div>
       </div>`,
     modal2: `
       <div class="modal-root" role="dialog" aria-modal="true" aria-labelledby="m2-title">
         <div class="modal-sheet">
+          ${closeBtn}
           <h2 class="modal-title" id="m2-title">Show it off 🚗</h2>
           <p class="modal-sub">Share your shine and spread the word.</p>
-          <button type="button" class="btn-primary" data-action="copypost">Copy + Post</button>
-          <button type="button" class="btn-secondary" data-action="quickvideo">Quick Video</button>
+          <button type="button" class="btn-primary" data-action="quickvideo">Quick Video</button>
         </div>
       </div>`,
     modal2b: (() => {
@@ -258,26 +235,27 @@ function renderModal() {
         return `
       <div class="modal-root" role="dialog" aria-modal="true" aria-labelledby="m2b-ready-title">
         <div class="modal-sheet">
+          ${closeBtn}
           <h2 class="modal-title" id="m2b-ready-title">Clip ready</h2>
-          <p class="modal-sub">Tap <strong>Share video</strong> to open the share sheet and pick an app.</p>
+          <p class="modal-sub">After you pick an app, tag <strong>@tashwashapp</strong> &amp; <strong>${escapeHtml(NONPROFIT_TAG)}</strong> in your post. Tap <strong>Share video</strong> to open the share sheet.</p>
           <button type="button" class="btn-primary" data-action="sharevideo">Share video</button>
-          <button type="button" class="btn-secondary" data-action="skipshare">Skip</button>
         </div>
       </div>`;
       }
       return `
       <div class="modal-root" role="dialog" aria-modal="true" aria-labelledby="m2b-title">
         <div class="modal-sheet">
+          ${closeBtn}
           <h2 class="modal-title" id="m2b-title">Show your car.</h2>
           <p class="modal-sub">Say: “Just got detailed + gave back.”</p>
           <button type="button" class="btn-primary" data-action="camera">Open Camera</button>
-          <button type="button" class="btn-secondary" data-action="skipvideo">Skip</button>
         </div>
       </div>`;
     })(),
     modal3: `
       <div class="modal-root" role="dialog" aria-modal="true" aria-labelledby="m3-title">
         <div class="modal-sheet">
+          ${closeBtn}
           <h2 class="modal-title" id="m3-title">🙌 Appreciate you</h2>
           <p class="modal-sub">Thanks for supporting the mission.</p>
           <button type="button" class="btn-primary" data-action="done3">Done</button>
@@ -295,15 +273,13 @@ function renderModal() {
 function onModalAction(e) {
   const action = e.currentTarget.getAttribute("data-action");
   switch (action) {
+    case "close":
+      state.pendingVideoFile = null;
+      closeFlow();
+      break;
     case "share":
       logEvent("share_clicked");
       openModal("modal2");
-      break;
-    case "done1":
-      closeFlow();
-      break;
-    case "copypost":
-      onCopyAndPost();
       break;
     case "quickvideo":
       onQuickVideo();
@@ -311,16 +287,8 @@ function onModalAction(e) {
     case "camera":
       onOpenCamera();
       break;
-    case "skipvideo":
-      state.pendingVideoFile = null;
-      openModal("modal3");
-      break;
     case "sharevideo":
       void sharePendingVideo();
-      break;
-    case "skipshare":
-      state.pendingVideoFile = null;
-      openModal("modal3");
       break;
     case "done3":
       logEvent("share_completed");
